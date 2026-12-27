@@ -153,6 +153,26 @@
   .cat .armL { transform-origin: 34px 74px; animation: waveL .25s ease-in-out infinite alternate; }
   .cat .armR { transform-origin: 66px 74px; animation: waveR .25s ease-in-out infinite alternate; }
   .cat .head { transform-origin: 50px 62px; animation: tilt .5s ease-in-out infinite alternate; }
+  /* Песня закончилась: обнимаются, потом ложатся */
+  .cats.rest .cat, .cats.rest .cat * { animation: none !important; }
+  .cats.rest .cat { transition: transform 1.6s ease-in-out; }
+  .cats.rest .cat .head { transition: transform 1.6s ease-in-out; }
+  .cats.rest .cat:first-child { transform: translateX(14px) rotate(6deg); }
+  .cats.rest .cat.second { transform: translateX(-14px) rotate(-6deg); }
+  .cats.rest .cat:first-child .head { transform: rotate(14deg); }
+  .cats.rest .cat.second .head { transform: rotate(-14deg); }
+  .cats.lie .cat { transition: transform 2.4s ease-in-out; }
+  .cats.lie .cat:first-child { transform: translate(16px, 12px) rotate(10deg) scale(.92, .8); }
+  .cats.lie .cat.second { transform: translate(-16px, 12px) rotate(-10deg) scale(.92, .8); }
+  .cats .float {
+    position: absolute; left: 50%; top: -6px; font-size: 22px; opacity: 0;
+    transform: translateX(-50%); transition: opacity 1.5s ease, transform 1.5s ease;
+  }
+  .cats.rest .float.heart { opacity: 1; transform: translate(-50%, -14px); }
+  .cats.lie .float.heart { top: 18px; }
+  .cats .float.zz { left: 70%; font-size: 18px; }
+  .cats.lie .float.zz { opacity: 1; animation: zz 2.5s ease-in-out infinite; }
+  @keyframes zz { 0% { transform: translate(0, 10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px, -26px); opacity: 0; } }
   @keyframes catAppear { from { opacity: 0; transform: translateY(50px) scale(.85); } to { opacity: 1; transform: none; } }
   @keyframes hop { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-16px) rotate(5deg); } }
   @keyframes wag { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
@@ -791,9 +811,18 @@ function dancingCats() {
   box.className = "cats";
   box.innerHTML = catSvg("#fbf6ee", "#f4b6c2", "#4a3b35") + catSvg("#8e939c", "#f1aab8", "#3d3f45");
   box.lastElementChild.classList.add("second");
+  box.insertAdjacentHTML("beforeend", `<span class="float heart">💕</span><span class="float zz">💤</span>`);
   document.body.appendChild(box);
   chat.style.paddingBottom = "150px"; // чтобы кошки не закрывали последние сообщения
   scroll();
+  // Песня закончилась — обнимаются и ложатся. Если музыка не играет — через ~30 с.
+  const rest = () => {
+    if (box.classList.contains("rest")) return;
+    box.classList.add("rest");
+    setTimeout(() => box.classList.add("lie"), 3500);
+  };
+  audio.addEventListener("ended", rest);
+  setTimeout(() => { if (audio.paused) rest(); }, 30000);
 }
 
 script();
