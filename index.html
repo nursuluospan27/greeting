@@ -789,6 +789,9 @@ async function script() {
   await choose(["🎬 Смотреть"]);
   videoBubble(!fast);
   await choose(["Дальше →"]);
+  // Дальше — останавливаем видео (если ещё идёт) и возвращаем фоновую мелодию.
+  document.querySelectorAll("video").forEach((v) => v.pause());
+  bg.duck(false);
 
   // 5. Секретная кнопка
   await bot("Кстати, здесь есть одна кнопка.");
