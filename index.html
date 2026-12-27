@@ -235,8 +235,10 @@ async function typing(ms) {
 // Сообщение бота: пауза, чтобы дочитать предыдущее, потом «печатает…», потом текст.
 let lastLen = 0; // длина последнего сообщения бота; после нажатия кнопки — 0
 async function bot(text, { cls = "", delay } = {}) {
-  await sleep(Math.min(3500, 900 + lastLen * 28));
-  await typing(delay ?? Math.min(2800, Math.max(1500, text.length * 35)));
+  // Пауза — время дочитать предыдущее: короткое ~0,5 с, длинное до 3,5 с.
+  await sleep(Math.min(3500, Math.max(400, 250 + lastLen * 30)));
+  // «Печатает…» — по длине нового: короткое ~0,8 с, длинное до 2,5 с.
+  await typing(delay ?? Math.min(2500, Math.max(700, 400 + text.length * 25)));
   lastLen = text.length;
   return add(`msg in ${cls}`, esc(text));
 }
@@ -672,10 +674,10 @@ async function script() {
   await bot("Оно под замком 🔒");
   await bot("Найди все пары — и ключ твой.");
   await game("game:memory", memory, "🔑 Ключ найден");
-  await bot("Замок открыт. 🔓", { delay: 900 });
+  await bot("Замок открыт 🔓", { delay: 900 });
   await bot("Есть вещи, которые мне бывает сложно выразить словами.");
   await bot("Поэтому я решила немного позаимствовать их у кино.");
-  await bot("Это для тебя. ❤️");
+  await bot("Это для тебя ❤️");
   await choose(["🎬 Смотреть"]);
   videoBubble(!fast);
   await choose(["Дальше →"]);
@@ -686,7 +688,7 @@ async function script() {
   await choose([{ label: "🔴 НЕ НАЖИМАТЬ", cls: "danger" }]);
   await bot("Ну конечно…");
   await bot("Я даже не сомневалась 😂");
-  await bot("Лови поцелуй за непослушание. 💋");
+  await bot("Лови поцелуй за непослушание 💋");
   await bot("Буквально. У тебя 15 секунд!");
   await game("game:hearts", hearts, "💋 Поцелуи пойманы");
   await bot("Остальные отдам лично 😌");
@@ -707,7 +709,7 @@ async function script() {
     "Чтобы ты чаще гордился собой. Я тобой и так горжусь.",
     "Будь счастлив, любимый.",
     "С наступающим Новым 2027 годом! 🎄",
-    "Я тебя люблю. ❤️",
+    "Я тебя люблю ❤️",
   ];
   await bot(serious[0], { delay: 2000 });
   for (let i = 1; i < serious.length; i++) await slow(serious[i], serious[i - 1]);
@@ -720,7 +722,7 @@ async function script() {
 
   // Сцена после титров
   await sleep(5000);
-  await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал. 😌❤️");
+  await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал 😌❤️");
   await photoBubble();
   await sleep(1500);
   add("service", "Конец.");
