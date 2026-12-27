@@ -7,198 +7,353 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #0d1424;
-    --card: #16203a;
-    --text: #f4f1ea;
-    --muted: #9aa6c2;
+    --bg: #0e1621;
+    --in: #182533;
+    --out: #2b5278;
+    --text: #f5f5f5;
+    --hint: #7f91a4;
+    --btn: rgba(43, 82, 120, .6);
+    --red: #d9443c;
     --gold: #e8c170;
-    --red: #d9534f;
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
   body {
-    background: radial-gradient(120% 80% at 50% 0%, #1c2a4d 0%, var(--bg) 60%);
+    background: var(--bg);
     color: var(--text);
-    font: 16px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif;
-    overflow-x: hidden;
+    font: 15px/1.42 -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
   }
   #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
-  main {
+  #chat {
     position: relative; z-index: 1;
+    height: 100%; overflow-y: auto;
     max-width: 560px; margin: 0 auto;
-    min-height: 100%;
-    padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 18px;
+    padding: 14px 10px calc(20px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 6px;
   }
-  .dots { display: flex; gap: 6px; justify-content: center; min-height: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #2c3a5e; transition: .3s; }
-  .dot.done { background: var(--gold); opacity: .55; }
-  .dot.now { background: var(--gold); transform: scale(1.35); }
-
-  #app { display: flex; flex: 1; min-width: 0; }
-  .screen { min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 18px; flex: 1; animation: in .45s ease; }
-  @keyframes in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-
-  .center { justify-content: center; text-align: center; }
-  .center .actions { margin-top: 12px; }
-  h1 { font-size: 28px; line-height: 1.2; font-weight: 700; }
-  .lead { color: var(--muted); font-size: 17px; }
-  .big-emoji { font-size: 56px; }
-
-  .num { color: var(--gold); font-weight: 600; letter-spacing: .08em; font-size: 13px; text-transform: uppercase; }
-  .player {
-    position: relative; width: 100%; aspect-ratio: 16 / 9;
-    border-radius: 14px; overflow: hidden; background: #000;
-    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  .service {
+    align-self: center; margin: 4px 0 8px;
+    background: rgba(0, 0, 0, .3); color: #dfe6ee;
+    font-size: 13px; padding: 3px 10px; border-radius: 12px;
   }
-  .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .placeholder {
-    position: absolute; inset: 0; display: grid; place-items: center;
-    color: var(--muted); text-align: center; padding: 20px; background: var(--card);
+  .msg {
+    max-width: 86%; padding: 8px 12px; border-radius: 16px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    animation: pop .25s ease-out;
   }
-  .caption { background: var(--card); border-radius: 12px; padding: 14px 16px; }
-  .film { font-weight: 600; font-size: 17px; }
-  .time { color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .in  { align-self: flex-start; background: var(--in);  border-bottom-left-radius: 5px; }
+  .out { align-self: flex-end;   background: var(--out); border-bottom-right-radius: 5px; }
+  .gap { margin-top: 8px; }
+  .mono { font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; }
+  .ok { color: #7ee2a8; }
+  .typing { display: flex; gap: 4px; padding: 13px 14px; }
+  .typing span {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--hint);
+    animation: blink 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
 
-  .actions { display: flex; gap: 10px; margin-top: auto; }
-  button {
-    font: inherit; font-weight: 600; border: 0; cursor: pointer;
-    border-radius: 12px; padding: 14px 18px; transition: transform .1s, opacity .2s;
+  .kb {
+    align-self: flex-start; width: 86%;
+    display: flex; flex-direction: column; gap: 6px;
+    animation: pop .25s ease-out;
   }
-  button:active { transform: scale(.97); }
-  .primary { flex: 1; background: var(--gold); color: #1a1404; }
-  .ghost { background: transparent; color: var(--muted); border: 1px solid #2c3a5e; }
-  .heart { color: var(--red); }
+  .kb button {
+    font: inherit; font-weight: 500; color: #fff;
+    background: var(--btn); border: 0; border-radius: 10px;
+    padding: 11px 12px; cursor: pointer;
+    transition: transform .1s ease, background-color .2s ease;
+  }
+  .kb button:active { transform: scale(.97); }
+  .kb button.danger { background: var(--red); font-weight: 700; letter-spacing: .04em; }
+
+  .video { padding: 4px; width: 86%; }
+  .video video { display: block; width: 100%; border-radius: 12px; background: #000; }
+  .video .cap { padding: 6px 8px 2px; color: var(--hint); font-size: 13px; }
+  .video .stub {
+    aspect-ratio: 16 / 9; border-radius: 12px; background: #0b111a;
+    display: grid; place-items: center; color: var(--hint); text-align: center;
+  }
+
+  .credits {
+    align-self: stretch; max-width: none; text-align: center;
+    background: #0a0f17; border: 1px solid #1f2b3b; padding: 22px 16px;
+    white-space: normal;
+  }
+  .credits .row { margin: 0 0 14px; animation: pop .6s ease-out; }
+  .credits .role { color: var(--hint); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+  .credits .name { font-size: 17px; font-weight: 600; margin-top: 2px; }
+  .credits .sign { color: var(--gold); font-size: 17px; margin: 18px 0 0; }
+
+  .fly {
+    position: fixed; z-index: 5; pointer-events: none; font-size: 28px;
+    animation: fly 2.2s ease-out forwards;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes blink { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+  @keyframes fly { from { opacity: 1; transform: translateY(0) scale(.6); } to { opacity: 0; transform: translateY(-60vh) scale(1.3) rotate(20deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .msg, .kb, .credits .row, .typing span, .fly { animation: none; }
+  }
 </style>
 </head>
 <body>
 <canvas id="snow"></canvas>
-<main>
-  <div class="dots" id="dots"></div>
-  <div id="app"></div>
-</main>
+<div id="chat"></div>
 
 <script>
-/* ===== Сценарий: правь здесь =====
-   yt     — id ролика на YouTube (то, что после youtu.be/), пусто — заглушка
-   start  — с какой секунды ролика начинать
-   end    — на какой секунде остановить (необязательно)
-   film, time — подпись под видео */
-const INTRO = {
-  title: "Слава, у меня для тебя послание",
-  text: "Я собрала его из семи сцен из фильмов. Включи звук 🔊",
-  button: "Смотреть",
-};
-const CLIPS = [
-  { yt: "tGwQcSK_bBw", start: 1746, end: 1754, film: "Жена путешественника во времени (2009)", time: "29:06–29:14" },
-  { yt: "j92U02BmfrQ", start: 0,               film: "Шрэк (2001)",                            time: "1:19:44–1:20:07" },
-  { yt: "_Qq0ODNhEMA", start: 4336, end: 4344, film: "Одноклассники 2 (2013)",                 time: "1:12:16–1:12:24" },
-  { yt: "",                                    film: "Хрусталик и пингвин (1995)",             time: "1:06:09–1:06:39" },
-  { yt: "", film: "Наруто: Ураганные хроники, 342 серия",   time: "18:46–19:21" },
-  { yt: "",                                    film: "Сцена 6 — скоро",                        time: "" },
-  { yt: "",                                    film: "Сцена 7 — скоро",                        time: "" },
-];
-const OUTRO = {
-  title: "С наступающим! <span class='heart'>❤</span>",
-  text: "",
-  button: "Посмотреть ещё раз",
-};
-/* ================================== */
+/* ===== Видео для блока 4 =====
+   src — файл рядом со страницей (videos/love.mp4) или пусто для заглушки
+   title — подпись под видео, пусто — без подписи */
+const VIDEO = { src: "", title: "" };
 
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
-tg?.setHeaderColor?.("#0d1424");
-tg?.setBackgroundColor?.("#0d1424");
-
-const app = document.getElementById("app");
-const dots = document.getElementById("dots");
-let step = -1; // -1 — вступление, CLIPS.length — финал
-// Для проверки: index.html#3 открывает третью сцену.
-if (/^#\d+$/.test(location.hash)) step = Math.min(+location.hash.slice(1), CLIPS.length + 1) - 1;
-
+tg?.setHeaderColor?.("#0e1621");
+tg?.setBackgroundColor?.("#0e1621");
 const haptic = () => tg?.HapticFeedback?.impactOccurred("light");
 
-function renderDots() {
-  dots.innerHTML = step < 0 || step >= CLIPS.length ? "" :
-    CLIPS.map((_, i) => `<span class="dot ${i < step ? "done" : i === step ? "now" : ""}"></span>`).join("");
+/* ===== Движок переписки =====
+   Выборы Славы сохраняются, чтобы при повторном открытии переписка
+   восстановилась мгновенно и продолжилась с того же места.
+   Для проверки: адрес#reset — начать заново, адрес#all — сразу вся переписка. */
+const KEY = "poslanie-v1";
+const ALL_PATH = ["💌 Открыть послание", "❤️ Я самый любимый", "Продолжить →", "💌 А где моё послание?",
+  "🎬 Смотреть", "Дальше →", "🔴 НЕ НАЖИМАТЬ", "Продолжить →", "🎬 Финальные титры"];
+if (location.hash === "#reset") localStorage.removeItem(KEY);
+const replay = location.hash === "#all" ? [...ALL_PATH] : JSON.parse(localStorage.getItem(KEY) || "[]");
+if (location.hash) history.replaceState(null, "", location.pathname);
+let fast = replay.length > 0;
+const chosen = [];
+
+const chat = document.getElementById("chat");
+const sleep = (ms) => (fast ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const scroll = () => chat.scrollTo({ top: chat.scrollHeight, behavior: fast ? "auto" : "smooth" });
+
+function add(cls, html) {
+  const d = document.createElement("div");
+  d.className = cls;
+  d.innerHTML = html;
+  chat.appendChild(d);
+  scroll();
+  return d;
 }
 
-function embedUrl(c) {
-  const p = new URLSearchParams({ rel: "0", playsinline: "1", modestbranding: "1", autoplay: "1" });
-  if (c.start) p.set("start", c.start);
-  if (c.end) p.set("end", c.end);
-  return `https://www.youtube.com/embed/${c.yt}?${p}`;
+async function typing(ms) {
+  if (fast) return;
+  const t = add("msg in typing", "<span></span><span></span><span></span>");
+  await sleep(ms);
+  t.remove();
 }
 
-function render() {
-  renderDots();
-  if (step < 0) {
-    app.innerHTML = `
-      <section class="screen center">
-        <div class="big-emoji">🎬</div>
-        <h1>${INTRO.title}</h1>
-        <p class="lead">${INTRO.text}</p>
-        <div class="actions"><button class="primary" data-go="next">${INTRO.button}</button></div>
-      </section>`;
-  } else if (step >= CLIPS.length) {
-    app.innerHTML = `
-      <section class="screen center">
-        <div class="big-emoji">🎄</div>
-        <h1>${OUTRO.title}</h1>
-        ${OUTRO.text ? `<p class="lead">${OUTRO.text}</p>` : ""}
-        <div class="actions"><button class="ghost" style="flex:1" data-go="restart">${OUTRO.button}</button></div>
-      </section>`;
-  } else {
-    const c = CLIPS[step];
-    const last = step === CLIPS.length - 1;
-    app.innerHTML = `
-      <section class="screen">
-        <div class="num">Сцена ${step + 1} из ${CLIPS.length}</div>
-        <div class="player">
-          ${c.yt ? `<iframe src="${embedUrl(c)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`
-                 : `<div class="placeholder">🎞<br>Здесь скоро будет сцена</div>`}
-        </div>
-        <div class="caption">
-          <div class="film">🎬 ${c.film}</div>
-          ${c.time ? `<div class="time">⏱ ${c.time}</div>` : ""}
-        </div>
-        <div class="actions">
-          ${step > 0 ? `<button class="ghost" data-go="back" aria-label="Назад">←</button>` : ""}
-          ${c.yt ? `<button class="ghost" data-go="replay">↻ Ещё раз</button>` : ""}
-          <button class="primary" data-go="next">${last ? "Финал" : "Дальше"} →</button>
-        </div>
-      </section>`;
+// Сообщение бота: сначала «печатает…» 1–2 с, потом текст.
+async function bot(text, { cls = "", delay } = {}) {
+  await typing(delay ?? Math.min(2000, Math.max(1000, text.length * 22)));
+  return add(`msg in ${cls}`, esc(text));
+}
+
+const me = (text) => add("msg out gap", esc(text));
+
+// Кнопки под сообщением. После нажатия исчезают. echo — показать выбор как сообщение Славы.
+function choose(options, { echo = false } = {}) {
+  return new Promise((resolve) => {
+    const finish = (label) => {
+      chosen.push(label);
+      localStorage.setItem(KEY, JSON.stringify(chosen));
+      if (echo) me(label);
+      resolve(label);
+    };
+    if (replay.length) {
+      const label = replay.shift();
+      if (!replay.length) fast = false;
+      finish(label);
+      return;
+    }
+    fast = false;
+    const kb = document.createElement("div");
+    kb.className = "kb";
+    for (const o of options) {
+      const { label, cls } = typeof o === "string" ? { label: o } : o;
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (cls) b.className = cls;
+      b.onclick = () => { haptic(); kb.remove(); finish(label); };
+      kb.appendChild(b);
+    }
+    chat.appendChild(kb);
+    scroll();
+  });
+}
+
+function burst(emojis) {
+  if (fast || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 14; i++) {
+    const s = document.createElement("span");
+    s.className = "fly";
+    s.textContent = emojis[i % emojis.length];
+    s.style.left = `${10 + Math.random() * 80}vw`;
+    s.style.top = `${70 + Math.random() * 25}vh`;
+    s.style.animationDelay = `${Math.random() * .6}s`;
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 3000);
   }
 }
 
-app.addEventListener("click", (e) => {
-  const go = e.target.closest("[data-go]")?.dataset.go;
-  if (!go) return;
-  haptic();
-  if (go === "next") step++;
-  if (go === "back") step--;
-  if (go === "restart") step = -1;
-  if (go === "replay") { const f = app.querySelector("iframe"); f.src = f.src; return; }
-  render();
-  window.scrollTo(0, 0);
-});
+function videoBubble(autoplay) {
+  const cap = VIDEO.title ? `<div class="cap">🎬 ${esc(VIDEO.title)}</div>` : "";
+  const stub = `<div class="stub">🎞<br>Здесь будет видео</div>`;
+  const el = add("msg in video",
+    VIDEO.src ? `<video src="${VIDEO.src}" controls playsinline preload="metadata"></video>${cap}` : stub + cap);
+  const v = el.querySelector("video");
+  if (v) {
+    v.onerror = () => { v.outerHTML = stub; };
+    v.onloadedmetadata = scroll;
+    if (autoplay) v.play().catch(() => {});
+  }
+}
 
-render();
+async function credits() {
+  const box = add("msg in credits", "");
+  const rows = [
+    ["В главной роли", "Вячеслав"],
+    ["Режиссёр и сценарист", "Нурсулу"],
+    ["В ролях второго плана", "Анфиса и Алиса 🐾"],
+    ["Жанр", "Романтическая комедия"],
+    ["Бюджет", "Засекречен"],
+    ["При создании этого адвента", "пострадал только мой банковский счёт"],
+    ["Производство", "Декабрь 2026"],
+  ];
+  for (const [role, name] of rows) {
+    await sleep(900);
+    box.insertAdjacentHTML("beforeend",
+      `<div class="row"><div class="role">${role}</div><div class="name">${name}</div></div>`);
+    scroll();
+  }
+  await sleep(1200);
+  box.insertAdjacentHTML("beforeend", `<div class="row sign">С любовью, твоя Нурсулу ♡</div>`);
+  scroll();
+}
 
-// Лёгкий снег
+/* ===== Сценарий ===== */
+async function script() {
+  add("service", "Послание ♡");
+
+  // 1. Приветствие
+  await sleep(600);
+  await bot("Привет, Слава! 🎄");
+  await bot("Думал, на седьмом подарке всё закончится?");
+  await bot("Ты же знаешь, что я не умею вовремя остановиться 😌");
+  await bot("Устраивайся поудобнее и не забудь включить звук 🔊");
+  await choose(["💌 Открыть послание"]);
+
+  // 2. Проверка личности
+  await bot("🔐 Данное послание предназначено исключительно для одного человека.");
+  await bot("Пожалуйста, подтверди свою личность.");
+  const who = await choose([
+    "😎 Я самый красивый",
+    "❤️ Я самый любимый",
+    "🤨 Я вообще случайно сюда попал",
+  ], { echo: true });
+  const reaction = {
+    "😎 Я самый красивый": "Самооценка в порядке. Одобряю.",
+    "❤️ Я самый любимый": "Абсолютно верно. Даже сомнений не было.",
+    "🤨 Я вообще случайно сюда попал": "Случайности не случайны. Я тебя узнала.",
+  };
+  await bot(reaction[who] || "Принято.");
+  await sleep(2000);
+  const ok = await bot("☑ Личность подтверждена.\nДоступ разрешён.", { delay: 700 });
+  ok.classList.add("ok");
+  await choose(["Продолжить →"]);
+
+  // 3. Итоги года
+  await typing(1200);
+  const box = add("msg in mono", "");
+  const head = "Инициализация анализа 2026 года...";
+  box.textContent = head;
+  for (let p = 0; p <= 100; p += 10) {
+    box.textContent = `${head}\n\n[${"█".repeat(p / 10)}${"░".repeat(10 - p / 10)}] ${p}%`;
+    scroll();
+    await sleep(p === 90 ? 900 : 220 + Math.random() * 260); // «залипает» на 90%
+  }
+  const lines = [
+    "",
+    "Объект: Вячеслав",
+    "",
+    "Красота:          100%",
+    "Забота:           100%",
+    "Чувство юмора:     99%",
+    "Упрямство:        150%",
+    "Терпение ко мне:  MAX",
+    "",
+    "Обнаруженные недостатки:",
+  ];
+  for (const l of lines) {
+    await sleep(l ? 450 : 150);
+    box.textContent += `\n${l}`;
+    scroll();
+  }
+  await sleep(1400);
+  box.textContent += "\nДоступ к данным запрещён.";
+  await sleep(1000);
+  box.textContent += "\n\nИтоговый статус: незаменим ❤️";
+  scroll();
+  await choose(["💌 А где моё послание?"], { echo: true });
+
+  // 4. Послание
+  await bot("Есть вещи, которые мне бывает сложно выразить словами.");
+  await bot("Поэтому я решила немного позаимствовать их у кино.");
+  await bot("Это для тебя. ❤️");
+  await choose(["🎬 Смотреть"]);
+  videoBubble(!fast);
+  await choose(["Дальше →"]);
+
+  // 5. Секретная кнопка
+  await bot("Кстати, здесь есть одна кнопка.");
+  await bot("Пожалуйста, не нажимай на неё.");
+  await choose([{ label: "🔴 НЕ НАЖИМАТЬ", cls: "danger" }]);
+  await bot("Ну конечно…");
+  await bot("Я даже не сомневалась 😂");
+  await bot("Лови поцелуй за непослушание. 💋");
+  burst(["💋", "❤️", "💋", "💕"]);
+  await choose(["Продолжить →"]);
+
+  // 6. Новогоднее поздравление
+  await bot("А теперь немного серьёзно.");
+  await bot("Спасибо тебе за этот год. За наши разговоры, смех, объятия и даже за самые обычные дни, которые благодаря тебе становятся особенными.");
+  await bot("Я хочу, чтобы в новом году у тебя было больше времени на то, что ты любишь, больше возможностей для того, о чём мечтаешь, и меньше поводов переживать.\n\nЧтобы у тебя всё получалось, даже то, в чём ты иногда сомневаешься.");
+  await bot("Чтобы ты чаще гордился собой. Я тобой и так горжусь.");
+  await bot("Будь счастлив, любимый.\n\nС наступающим Новым 2027 годом! 🎄\n\nЯ тебя люблю. ❤️");
+  await choose(["🎬 Финальные титры"]);
+
+  // 7. Финальные титры
+  await credits();
+
+  // Сцена после титров
+  await sleep(5000);
+  await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал. 😌❤️");
+  await sleep(800);
+  add("service", "Конец.");
+}
+
+script();
+
+/* ===== Снег ===== */
 const cv = document.getElementById("snow"), cx = cv.getContext("2d");
 let flakes = [];
 function resize() {
   cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
-  flakes = Array.from({ length: 60 }, () => ({
+  flakes = Array.from({ length: 45 }, () => ({
     x: Math.random() * cv.width, y: Math.random() * cv.height,
-    r: (Math.random() * 1.8 + .6) * devicePixelRatio, v: Math.random() * .6 + .25, d: Math.random() * 2 * Math.PI,
+    r: (Math.random() * 1.6 + .5) * devicePixelRatio, v: Math.random() * .5 + .2, d: Math.random() * 6.28,
   }));
 }
 function tick() {
   cx.clearRect(0, 0, cv.width, cv.height);
-  cx.fillStyle = "rgba(255,255,255,.7)";
+  cx.fillStyle = "rgba(255,255,255,.45)";
   for (const f of flakes) {
     f.y += f.v * devicePixelRatio; f.d += .01; f.x += Math.sin(f.d) * .3 * devicePixelRatio;
     if (f.y > cv.height) { f.y = -5; f.x = Math.random() * cv.width; }
