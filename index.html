@@ -122,6 +122,37 @@
     display: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .4);
   }
   .music.show { display: block; animation: pop .3s ease-out; }
+
+  /* Фото в конце */
+  .photo { padding: 3px; width: 72%; cursor: zoom-in; }
+  .photo img { display: block; width: 100%; border-radius: 13px; }
+  .viewer {
+    position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .92);
+    display: grid; place-items: center; cursor: zoom-out; animation: pop .2s ease-out;
+  }
+  .viewer img { max-width: 100%; max-height: 100%; }
+
+  /* Танцующие кошки */
+  .cats {
+    position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 7;
+    display: flex; gap: 6px; transform: translateX(-50%); pointer-events: none;
+    animation: catsIn .7s cubic-bezier(.3, 1.6, .5, 1) both;
+  }
+  .cat { width: 96px; height: 116px; animation: hop .5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+  .cat.second { animation-delay: .25s; }
+  .cat .tail { transform-origin: 72px 92px; animation: wag .35s ease-in-out infinite alternate; }
+  .cat .armL { transform-origin: 34px 74px; animation: waveL .25s ease-in-out infinite alternate; }
+  .cat .armR { transform-origin: 66px 74px; animation: waveR .25s ease-in-out infinite alternate; }
+  .cat .head { transform-origin: 50px 62px; animation: tilt .5s ease-in-out infinite alternate; }
+  @keyframes catsIn { from { transform: translate(-50%, 140%); } to { transform: translate(-50%, 0); } }
+  @keyframes hop { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-16px) rotate(5deg); } }
+  @keyframes wag { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+  @keyframes waveL { from { transform: rotate(20deg); } to { transform: rotate(-35deg); } }
+  @keyframes waveR { from { transform: rotate(-20deg); } to { transform: rotate(35deg); } }
+  @keyframes tilt { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .cats, .cat, .cat .tail, .cat .armL, .cat .armR, .cat .head { animation: none; }
+  }
   .fly {
     position: fixed; z-index: 5; pointer-events: none; font-size: 28px;
     animation: fly 2.2s ease-out forwards;
@@ -149,6 +180,9 @@ const VIDEO = { src: "videos/love.mp4", title: "Рапунцель: Запута
 /* ===== Музыка на финал =====
    src — файл рядом со страницей (music/song.mp3) или пусто. Включается кнопкой «Финальные титры». */
 const MUSIC = { src: "music/song.mp3" };
+
+/* ===== Фото в конце ===== */
+const PHOTO = "img/us.jpg";
 
 /* ===== Контрольные вопросы =====
    Пусто — шаг пропускается. Формат:
@@ -687,10 +721,66 @@ async function script() {
   // Сцена после титров
   await sleep(5000);
   await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал. 😌❤️");
-  await sleep(800);
+  await photoBubble();
+  await sleep(1500);
   add("service", "Конец.");
   localStorage.removeItem(KEY); // досмотрел — следующее открытие начнётся с начала
   celebrate(12000);
+  dancingCats();
+}
+
+async function photoBubble() {
+  if (!PHOTO) return;
+  await sleep(2500);
+  await typing(1800);
+  const el = add("msg in photo", `<img src="${PHOTO}" alt="Мы">`);
+  el.querySelector("img").onload = scroll;
+  el.onclick = () => {
+    const v = document.createElement("div");
+    v.className = "viewer";
+    v.innerHTML = `<img src="${PHOTO}" alt="Мы">`;
+    v.onclick = () => v.remove();
+    document.body.appendChild(v);
+  };
+}
+
+// Две кошки — белая и серая, в красных шарфиках — танцуют внизу экрана.
+function catSvg(fur, inner, stroke) {
+  return `
+  <svg class="cat" viewBox="0 0 100 120" aria-hidden="true">
+    <path class="tail" d="M70 95 C92 92 96 70 86 58" fill="none" stroke="${stroke}" stroke-width="9" stroke-linecap="round"/>
+    <path class="tail" d="M70 95 C92 92 96 70 86 58" fill="none" stroke="${fur}" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="50" cy="92" rx="25" ry="23" fill="${fur}" stroke="${stroke}" stroke-width="2.5"/>
+    <ellipse class="armL" cx="28" cy="70" rx="7" ry="11" fill="${fur}" stroke="${stroke}" stroke-width="2.5"/>
+    <ellipse class="armR" cx="72" cy="70" rx="7" ry="11" fill="${fur}" stroke="${stroke}" stroke-width="2.5"/>
+    <ellipse cx="40" cy="113" rx="9" ry="5" fill="${fur}" stroke="${stroke}" stroke-width="2.5"/>
+    <ellipse cx="60" cy="113" rx="9" ry="5" fill="${fur}" stroke="${stroke}" stroke-width="2.5"/>
+    <g class="head">
+      <path d="M27 30 L30 6 L46 22 Z" fill="${fur}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M73 30 L70 6 L54 22 Z" fill="${fur}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M31 25 L32 13 L40 21 Z" fill="${inner}"/>
+      <path d="M69 25 L68 13 L60 21 Z" fill="${inner}"/>
+      <ellipse cx="50" cy="40" rx="27" ry="23" fill="${fur}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M36 38 q5 -6 10 0 M54 38 q5 -6 10 0" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="33" cy="47" r="4" fill="#f4a3b0" opacity=".8"/>
+      <circle cx="67" cy="47" r="4" fill="#f4a3b0" opacity=".8"/>
+      <path d="M47 45 L53 45 L50 48 Z" fill="#e9798c"/>
+      <path d="M44 51 q3 3 6 0 q3 3 6 0" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <path d="M28 64 Q50 74 72 64 L72 71 Q50 81 28 71 Z" fill="#9e2a2b" stroke="#6d1a1b" stroke-width="1.5"/>
+    <path d="M62 70 L66 86 L58 85 Z" fill="#9e2a2b" stroke="#6d1a1b" stroke-width="1.5"/>
+  </svg>`;
+}
+
+function dancingCats() {
+  if (document.querySelector(".cats")) return;
+  const box = document.createElement("div");
+  box.className = "cats";
+  box.innerHTML = catSvg("#fbf6ee", "#f4b6c2", "#4a3b35") + catSvg("#8e939c", "#f1aab8", "#3d3f45");
+  box.lastElementChild.classList.add("second");
+  document.body.appendChild(box);
+  chat.style.paddingBottom = "150px"; // чтобы кошки не закрывали последние сообщения
+  scroll();
 }
 
 script();
