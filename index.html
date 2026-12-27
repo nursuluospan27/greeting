@@ -98,6 +98,14 @@
   }
   .sudoku button.given { background: #0f1a27; cursor: default; }
   .sudoku button.bad { background: #6b2a2a; }
+  .sudoku button.sel { box-shadow: inset 0 0 0 3px #6ab3f3; }
+  .spal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px auto 0; max-width: 260px; }
+  .spal button {
+    font-size: 22px; padding: 6px 0; border: 0; border-radius: 10px;
+    background: var(--btn); color: #fff; cursor: pointer; touch-action: manipulation;
+  }
+  .spal button:active { transform: scale(.94); }
+  .solved .spal { display: none; }
   .sudoku .c1 { margin-right: 5px; }
   .sudoku .r1 { margin-bottom: 5px; }
   .solved .sudoku button { background: #1f4a35; }
@@ -329,22 +337,41 @@ function sudoku() {
     const sol = [[0, 1, 2, 3], [2, 3, 0, 1], [1, 0, 3, 2], [3, 2, 1, 0]];
     const blanks = new Set(["0,1", "0,2", "1,0", "1,3", "2,0", "2,3", "3,1", "3,2"]);
     const val = sol.map((row, i) => row.map((v, j) => (blanks.has(`${i},${j}`) ? -1 : v)));
-    const el = add("msg in game", `<div class="sudoku"></div><div class="ghint">Нажимай на пустые клетки, чтобы менять символ</div>`);
-    const grid = el.querySelector(".sudoku"), hint = el.querySelector(".ghint");
+    const el = add("msg in game", `<div class="sudoku"></div><div class="spal"></div><div class="ghint">Выбери клетку, затем символ</div>`);
+    const grid = el.querySelector(".sudoku"), pal = el.querySelector(".spal"), hint = el.querySelector(".ghint");
     const btns = [];
-    let done = false;
+    const order = [...blanks].map((k) => k.split(",").map(Number)); // пустые клетки по порядку
+    let done = false, sel = order[0];
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
       const b = document.createElement("button");
       b.className = `${blanks.has(`${i},${j}`) ? "" : "given"} ${j === 1 ? "c1" : ""} ${i === 1 ? "r1" : ""}`;
       b.onclick = () => {
         if (done || !blanks.has(`${i},${j}`)) return;
         haptic();
-        val[i][j] = val[i][j] === 3 ? -1 : val[i][j] + 1;
+        sel = [i, j];
         draw();
       };
       grid.appendChild(b);
       btns.push(b);
     }
+    // Палитра: символ ставится в выбранную клетку, выбор переходит к следующей пустой.
+    [...S, "✖"].forEach((sym, v) => {
+      const b = document.createElement("button");
+      b.textContent = sym;
+      b.onclick = () => {
+        if (done || !sel) return;
+        haptic();
+        const [i, j] = sel;
+        val[i][j] = v === 4 ? -1 : v;
+        if (v !== 4) {
+          const at = order.findIndex(([a, c]) => a === i && c === j);
+          const nextEmpty = [...order.slice(at + 1), ...order.slice(0, at)].find(([a, c]) => val[a][c] < 0);
+          if (nextEmpty) sel = nextEmpty;
+        }
+        draw();
+      };
+      pal.appendChild(b);
+    });
     // Проверяем по правилам, а не по ответу: любое верное решение засчитывается.
     const clash = (i, j) => {
       const v = val[i][j];
@@ -366,11 +393,13 @@ function sudoku() {
         b.textContent = v < 0 ? "" : S[v];
         const bad = clash(i, j);
         b.classList.toggle("bad", bad);
+        b.classList.toggle("sel", !done && !!sel && sel[0] === i && sel[1] === j);
         if (v < 0) full = false;
         if (bad) ok = false;
       }
       if (full && ok) {
         done = true;
+        btns.forEach((b) => b.classList.remove("sel"));
         el.classList.add("solved");
         hint.textContent = "Код принят ✓";
         tg?.HapticFeedback?.notificationOccurred("success");
