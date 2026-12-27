@@ -932,18 +932,51 @@ function farewell() {
 
 script();
 
-/* ===== Снег ===== */
+/* ===== Снег и фонарики ===== */
 const cv = document.getElementById("snow"), cx = cv.getContext("2d");
-let flakes = [];
+let flakes = [], lanterns = [];
+// Фонарик рисуем один раз в отдельный холст, дальше только копируем — дёшево для телефона.
+const lanternSprite = (() => {
+  const c = document.createElement("canvas"), S = 128; c.width = c.height = S;
+  const g = c.getContext("2d"), m = S / 2;
+  const glow = g.createRadialGradient(m, m, 4, m, m, m);
+  glow.addColorStop(0, "rgba(255,200,110,.55)"); glow.addColorStop(1, "rgba(255,200,110,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, S, S);
+  const body = g.createLinearGradient(0, m - 18, 0, m + 18);
+  body.addColorStop(0, "#ffefb8"); body.addColorStop(1, "#f0913a");
+  g.fillStyle = body;
+  g.beginPath(); // чуть шире сверху, как бумажный фонарик
+  g.moveTo(m - 13, m - 18); g.lineTo(m + 13, m - 18); g.lineTo(m + 10, m + 18); g.lineTo(m - 10, m + 18);
+  g.closePath(); g.fill();
+  g.fillStyle = "rgba(255,255,230,.7)"; g.fillRect(m - 7, m + 10, 14, 4); // огонёк внизу
+  return c;
+})();
+const newLantern = (y) => {
+  const z = Math.random(); // глубина: дальние меньше, бледнее и медленнее
+  return {
+    x: Math.random() * cv.width, y: y ?? cv.height + 60 * devicePixelRatio,
+    s: (0.22 + z * 0.33) * devicePixelRatio, a: 0.35 + z * 0.4, v: (0.12 + z * 0.22) * devicePixelRatio,
+    d: Math.random() * 6.28, f: Math.random() * 6.28,
+  };
+};
 function resize() {
   cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
-  flakes = Array.from({ length: 45 }, () => ({
+  flakes = Array.from({ length: 35 }, () => ({
     x: Math.random() * cv.width, y: Math.random() * cv.height,
     r: (Math.random() * 1.6 + .5) * devicePixelRatio, v: Math.random() * .5 + .2, d: Math.random() * 6.28,
   }));
+  lanterns = Array.from({ length: 11 }, () => newLantern(Math.random() * cv.height)).sort((p, q) => p.s - q.s);
 }
 function tick() {
   cx.clearRect(0, 0, cv.width, cv.height);
+  for (const l of lanterns) {
+    l.y -= l.v; l.d += .006; l.f += .05;
+    if (l.y < -80 * devicePixelRatio) Object.assign(l, newLantern(), { s: l.s, a: l.a, v: l.v });
+    const w = 128 * l.s;
+    cx.globalAlpha = l.a * (0.88 + Math.sin(l.f) * 0.12); // лёгкое мерцание
+    cx.drawImage(lanternSprite, l.x + Math.sin(l.d) * 14 * devicePixelRatio - w / 2, l.y - w / 2, w, w);
+  }
+  cx.globalAlpha = 1;
   cx.fillStyle = "rgba(255,255,255,.45)";
   for (const f of flakes) {
     f.y += f.v * devicePixelRatio; f.d += .01; f.x += Math.sin(f.d) * .3 * devicePixelRatio;
