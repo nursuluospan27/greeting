@@ -87,6 +87,14 @@
   .credits .name { font-size: 17px; font-weight: 600; margin-top: 2px; }
   .credits .sign { color: var(--gold); font-size: 17px; margin: 18px 0 0; }
 
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+  .music {
+    position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 7;
+    width: 46px; height: 46px; border-radius: 50%; border: 0;
+    background: rgba(43, 82, 120, .9); color: #fff; font-size: 20px; cursor: pointer;
+    display: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .4);
+  }
+  .music.show { display: block; animation: pop .3s ease-out; }
   .fly {
     position: fixed; z-index: 5; pointer-events: none; font-size: 28px;
     animation: fly 2.2s ease-out forwards;
@@ -102,12 +110,18 @@
 <body>
 <canvas id="snow"></canvas>
 <div id="chat"></div>
+<canvas id="fx"></canvas>
+<button class="music" id="music" aria-label="Музыка">🔊</button>
 
 <script>
 /* ===== Видео для блока 4 =====
    src — файл рядом со страницей (videos/love.mp4) или пусто для заглушки
    title — подпись под видео, пусто — без подписи */
 const VIDEO = { src: "", title: "" };
+
+/* ===== Музыка на финал =====
+   src — файл рядом со страницей (music/song.mp3) или пусто. Включается кнопкой «Финальные титры». */
+const MUSIC = { src: "" };
 
 const tg = window.Telegram?.WebApp;
 tg?.ready();
@@ -214,6 +228,91 @@ function videoBubble(autoplay) {
     v.onloadedmetadata = scroll;
     if (autoplay) v.play().catch(() => {});
   }
+}
+
+/* ===== Музыка ===== */
+const audio = new Audio();
+audio.preload = "auto";
+if (MUSIC.src) audio.src = MUSIC.src;
+const musicBtn = document.getElementById("music");
+const syncBtn = () => { musicBtn.textContent = audio.paused ? "🔇" : "🔊"; };
+audio.onplay = audio.onpause = syncBtn;
+
+function startMusic() {
+  if (!MUSIC.src) return;
+  musicBtn.classList.add("show");
+  audio.currentTime = 0;
+  audio.volume = 0;
+  audio.play().then(() => {
+    const up = setInterval(() => { // плавно нарастает за ~2 с
+      audio.volume = Math.min(1, audio.volume + .05);
+      if (audio.volume >= 1) clearInterval(up);
+    }, 100);
+  }).catch(syncBtn);
+}
+musicBtn.onclick = () => {
+  haptic();
+  if (audio.paused) { audio.volume = 1; audio.play().catch(() => {}); } else audio.pause();
+};
+
+/* ===== Салют и конфетти ===== */
+const fx = document.getElementById("fx"), fc = fx.getContext("2d");
+const COLORS = ["#e8c170", "#ff5a6e", "#ff9ec7", "#ffffff", "#7ee2a8", "#6ab3f3"];
+let parts = [], fxUntil = 0, fxRunning = false;
+
+function celebrate(ms) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  fx.width = innerWidth * devicePixelRatio; fx.height = innerHeight * devicePixelRatio;
+  fxUntil = performance.now() + ms;
+  const W = fx.width, H = fx.height, k = devicePixelRatio;
+  for (let i = 0; i < 160; i++) { // конфетти сверху
+    parts.push({ kind: "c", x: Math.random() * W, y: -Math.random() * H * .6, vx: (Math.random() - .5) * 2 * k,
+      vy: (Math.random() * 2 + 2) * k, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3,
+      w: (Math.random() * 6 + 5) * k, h: (Math.random() * 4 + 3) * k, color: COLORS[i % COLORS.length], life: 1e9 });
+  }
+  if (!fxRunning) { fxRunning = true; requestAnimationFrame(fxTick); }
+}
+
+function explode(x, y) {
+  const k = devicePixelRatio, color = COLORS[Math.floor(Math.random() * COLORS.length)];
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * 6.28, s = (Math.random() * 4 + 1.5) * k;
+    parts.push({ kind: "s", x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 60 + Math.random() * 30, r: 2.2 * k });
+  }
+}
+
+function fxTick(now) {
+  const W = fx.width, H = fx.height, k = devicePixelRatio;
+  fc.clearRect(0, 0, W, H);
+  if (now < fxUntil && Math.random() < .05) { // запуск ракеты
+    parts.push({ kind: "r", x: W * (.15 + Math.random() * .7), y: H, vx: (Math.random() - .5) * k,
+      vy: -(Math.random() * 4 + 11) * k, color: "#fff", life: 1e9, r: 2.5 * k });
+  }
+  for (const p of parts) {
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.kind === "r") {
+      p.vy += .18 * k;
+      if (p.vy > -1.5 * k) { p.life = 0; explode(p.x, p.y); }
+    } else if (p.kind === "s") {
+      p.vy += .06 * k; p.vx *= .985; p.vy *= .985;
+    } else {
+      p.r += p.vr; p.vx += Math.sin(now / 400 + p.y / 50) * .05 * k;
+      if (p.y > H + 20) p.life = 0;
+    }
+    fc.globalAlpha = p.kind === "s" ? Math.max(0, p.life / 90) : 1;
+    fc.fillStyle = p.color;
+    if (p.kind === "c") {
+      fc.save(); fc.translate(p.x, p.y); fc.rotate(p.r);
+      fc.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)));
+      fc.restore();
+    } else {
+      fc.beginPath(); fc.arc(p.x, p.y, p.r, 0, 7); fc.fill();
+    }
+  }
+  fc.globalAlpha = 1;
+  parts = parts.filter((p) => p.life > 0);
+  if (parts.length || now < fxUntil) requestAnimationFrame(fxTick);
+  else { fxRunning = false; fc.clearRect(0, 0, W, H); }
 }
 
 async function credits() {
@@ -342,7 +441,8 @@ async function script() {
   await sleep(2500);
   await choose(["🎬 Финальные титры"]);
 
-  // 7. Финальные титры
+  // 7. Финальные титры — под музыку
+  startMusic();
   await credits();
 
   // Сцена после титров
@@ -350,6 +450,7 @@ async function script() {
   await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал. 😌❤️");
   await sleep(800);
   add("service", "Конец.");
+  celebrate(12000);
 }
 
 script();
