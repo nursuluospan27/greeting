@@ -77,15 +77,12 @@
     display: grid; place-items: center; color: var(--hint); text-align: center;
   }
 
-  .credits {
-    align-self: stretch; max-width: none; text-align: center;
-    background: #0a0f17; border: 1px solid #1f2b3b; padding: 22px 16px;
-    white-space: normal;
-  }
-  .credits .row { margin: 0 0 14px; animation: pop .6s ease-out; }
-  .credits .role { color: var(--hint); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
-  .credits .name { font-size: 17px; font-weight: 600; margin-top: 2px; }
-  .credits .sign { color: var(--gold); font-size: 17px; margin: 18px 0 0; }
+  /* Титры — обычное сообщение, чуть торжественнее, но не громче чата */
+  .credits { white-space: normal; text-align: center; padding: 12px 16px 6px; }
+  .credits .row { margin: 0 0 9px; animation: pop .6s ease-out; }
+  .credits .role { color: var(--hint); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .credits .name { font-size: 15px; margin-top: 1px; }
+  .credits .sign { color: var(--gold); font-size: 15px; margin: 12px 0 6px; }
 
   /* Мини-игры */
   .game { width: 86%; white-space: normal; }
@@ -151,7 +148,7 @@ const VIDEO = { src: "", title: "" };
 
 /* ===== Музыка на финал =====
    src — файл рядом со страницей (music/song.mp3) или пусто. Включается кнопкой «Финальные титры». */
-const MUSIC = { src: "" };
+const MUSIC = { src: "music/song.mp3" };
 
 /* ===== Контрольные вопросы =====
    Пусто — шаг пропускается. Формат:
@@ -201,9 +198,12 @@ async function typing(ms) {
   t.remove();
 }
 
-// Сообщение бота: сначала «печатает…» 1–2 с, потом текст.
+// Сообщение бота: пауза, чтобы дочитать предыдущее, потом «печатает…», потом текст.
+let lastLen = 0; // длина последнего сообщения бота; после нажатия кнопки — 0
 async function bot(text, { cls = "", delay } = {}) {
-  await typing(delay ?? Math.min(2000, Math.max(1000, text.length * 22)));
+  await sleep(Math.min(3500, 900 + lastLen * 28));
+  await typing(delay ?? Math.min(2800, Math.max(1500, text.length * 35)));
+  lastLen = text.length;
   return add(`msg in ${cls}`, esc(text));
 }
 
@@ -211,6 +211,7 @@ const me = (text) => add("msg out gap", esc(text));
 
 // Кнопки под сообщением. После нажатия исчезают. echo — показать выбор как сообщение Славы.
 function record(label) {
+  lastLen = 0;
   chosen.push(label);
   localStorage.setItem(KEY, JSON.stringify(chosen));
 }
@@ -661,8 +662,8 @@ async function script() {
   // 6. Новогоднее поздравление
   // Здесь медленнее: перед следующим сообщением даём дочитать предыдущее.
   const slow = async (text, prev) => {
-    await sleep(Math.min(5000, Math.max(2000, prev.length * 45)));
-    await bot(text, { delay: 2500 });
+    await sleep(Math.min(2000, prev.length * 15)); // сверх общей паузы
+    await bot(text, { delay: 2800 });
   };
   const serious = [
     "А теперь немного серьёзно.",
