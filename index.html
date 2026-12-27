@@ -172,12 +172,15 @@
   @keyframes catAppear { from { opacity: 0; transform: translateY(50px) scale(.85); } to { opacity: 1; transform: none; } }
   /* Прощальная надпись после кошек */
   .farewell {
-    position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 7;
+    position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 7;
     width: max-content; max-width: 86vw; text-align: center; pointer-events: none;
-    padding: 10px 18px; border-radius: 16px; background: rgba(14, 22, 33, .78);
-    font-size: 18px; line-height: 1.4; opacity: 0; transform: translate(-50%, 12px);
+    background: rgba(0, 0, 0, .3); color: #dfe6ee; font-style: italic;
+    font-size: 14px; padding: 3px 12px; border-radius: 12px;
+    opacity: 0; transform: translate(-50%, 8px);
     transition: opacity 3s ease, transform 3s ease;
   }
+  .cats { transition: bottom 1.8s ease-in-out; }
+  .cats.up { bottom: calc(48px + env(safe-area-inset-bottom)); }
   .farewell.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce) {
     .cats, .catwrap, .msg.photo, .msg.soft { animation: none; }
@@ -923,7 +926,8 @@ function farewell() {
   f.className = "farewell";
   f.textContent = FAREWELL;
   document.body.appendChild(f);
-  requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add("show")));
+  document.querySelector(".cats")?.classList.add("up"); // кошки уступают место подписи
+  setTimeout(() => f.classList.add("show"), 900);
 }
 
 script();
