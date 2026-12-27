@@ -84,7 +84,7 @@
   .credits .row { margin: 0 0 9px; animation: pop .6s ease-out; }
   .credits .role { color: var(--hint); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
   .credits .name { font-size: 15px; margin-top: 1px; }
-  .credits .sign { color: var(--gold); font-size: 15px; margin: 12px 0 6px; }
+  .credits .sign { color: var(--hint); font-size: 14px; font-style: italic; margin: 12px 0 6px; }
 
   /* Мини-игры */
   .game { width: 86%; white-space: normal; }
@@ -138,32 +138,28 @@
   }
   .viewer img { max-width: 100%; max-height: 100%; }
 
-  /* Танцующие кошки */
+  /* Танцующие кошки: движения задаёт скрипт по времени песни */
   .cats {
     position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 7;
     display: flex; gap: 6px; transform: translateX(-50%); pointer-events: none;
     animation: softIn 1s ease-out both;
   }
-  .cat {
-    width: 96px; height: 116px; transform-origin: 50% 100%;
-    animation: catAppear 1.6s ease-out both, hop .55s ease-in-out 1.6s infinite alternate;
-  }
-  .cat.second { animation-delay: 1s, 2.6s; }
-  .cat .tail { transform-origin: 72px 92px; animation: wag .35s ease-in-out infinite alternate; }
-  .cat .armL { transform-origin: 34px 74px; animation: waveL .25s ease-in-out infinite alternate; }
-  .cat .armR { transform-origin: 66px 74px; animation: waveR .25s ease-in-out infinite alternate; }
-  .cat .head { transform-origin: 50px 62px; animation: tilt .5s ease-in-out infinite alternate; }
+  .catwrap { width: 96px; height: 116px; animation: catAppear 1.6s ease-out both; }
+  .catwrap.second { animation-delay: 1s; }
+  .cat { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; }
+  .cat .tail { transform-origin: 72px 92px; }
+  .cat .armL { transform-origin: 34px 74px; }
+  .cat .armR { transform-origin: 66px 74px; }
+  .cat .head { transform-origin: 50px 62px; }
   /* Песня закончилась: обнимаются, потом ложатся */
-  .cats.rest .cat, .cats.rest .cat * { animation: none !important; }
-  .cats.rest .cat { transition: transform 1.6s ease-in-out; }
-  .cats.rest .cat .head { transition: transform 1.6s ease-in-out; }
-  .cats.rest .cat:first-child { transform: translateX(14px) rotate(6deg); }
-  .cats.rest .cat.second { transform: translateX(-14px) rotate(-6deg); }
-  .cats.rest .cat:first-child .head { transform: rotate(14deg); }
-  .cats.rest .cat.second .head { transform: rotate(-14deg); }
+  .cats.rest .cat, .cats.rest .cat * { transition: transform 1.6s ease-in-out; }
+  .cats.rest .catwrap:first-child .cat { transform: translateX(14px) rotate(6deg); }
+  .cats.rest .catwrap.second .cat { transform: translateX(-14px) rotate(-6deg); }
+  .cats.rest .catwrap:first-child .head { transform: rotate(14deg); }
+  .cats.rest .catwrap.second .head { transform: rotate(-14deg); }
   .cats.lie .cat { transition: transform 2.4s ease-in-out; }
-  .cats.lie .cat:first-child { transform: translate(16px, 12px) rotate(10deg) scale(.92, .8); }
-  .cats.lie .cat.second { transform: translate(-16px, 12px) rotate(-10deg) scale(.92, .8); }
+  .cats.lie .catwrap:first-child .cat { transform: translate(16px, 12px) rotate(10deg) scale(.92, .8); }
+  .cats.lie .catwrap.second .cat { transform: translate(-16px, 12px) rotate(-10deg) scale(.92, .8); }
   .cats .float {
     position: absolute; left: 50%; top: -6px; font-size: 22px; opacity: 0;
     transform: translateX(-50%); transition: opacity 1.5s ease, transform 1.5s ease;
@@ -174,13 +170,17 @@
   .cats.lie .float.zz { opacity: 1; animation: zz 2.5s ease-in-out infinite; }
   @keyframes zz { 0% { transform: translate(0, 10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px, -26px); opacity: 0; } }
   @keyframes catAppear { from { opacity: 0; transform: translateY(50px) scale(.85); } to { opacity: 1; transform: none; } }
-  @keyframes hop { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-16px) rotate(5deg); } }
-  @keyframes wag { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
-  @keyframes waveL { from { transform: rotate(20deg); } to { transform: rotate(-35deg); } }
-  @keyframes waveR { from { transform: rotate(-20deg); } to { transform: rotate(35deg); } }
-  @keyframes tilt { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+  /* Прощальная надпись после кошек */
+  .farewell {
+    position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 7;
+    width: max-content; max-width: 86vw; text-align: center; pointer-events: none;
+    padding: 10px 18px; border-radius: 16px; background: rgba(14, 22, 33, .78);
+    font-size: 18px; line-height: 1.4; opacity: 0; transform: translate(-50%, 12px);
+    transition: opacity 3s ease, transform 3s ease;
+  }
+  .farewell.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce) {
-    .cats, .cat, .cat .tail, .cat .armL, .cat .armR, .cat .head, .msg.photo, .msg.soft { animation: none; }
+    .cats, .catwrap, .msg.photo, .msg.soft { animation: none; }
   }
   .fly {
     position: fixed; z-index: 5; pointer-events: none; font-size: 28px;
@@ -673,7 +673,11 @@ async function script() {
   for (let p = 0; p <= 100; p += 10) {
     box.textContent = `${head}\n\n[${"█".repeat(p / 10)}${"░".repeat(10 - p / 10)}] ${p}%`;
     scroll();
-    await sleep(p === 90 ? 900 : 220 + Math.random() * 260); // «залипает» на 90%
+    if (p === 90) { // «залипает» на 90%
+      box.textContent += "\nСлишком много хорошего, обработка займёт чуть больше…";
+      scroll();
+      await sleep(1800);
+    } else await sleep(220 + Math.random() * 260);
   }
   const lines = [
     "",
@@ -697,6 +701,20 @@ async function script() {
   await sleep(1000);
   box.textContent += "\n\nИтоговый статус: незаменим ❤️";
   scroll();
+  await sleep(1800);
+  const forecast = [
+    "",
+    "Прогноз на 2027:",
+    "Объятия:          ↑ 200%",
+    "Свидания:         ↑ чаще",
+    "Поводы грустить:  ↓ почти 0",
+    "Любовь:           ∞ (стабильно)",
+  ];
+  for (const l of forecast) {
+    await sleep(l ? 500 : 150);
+    box.textContent += `\n${l}`;
+    scroll();
+  }
   await choose(["💌 А где моё послание?"], { echo: true });
 
   // 4. Послание — сначала ключ
@@ -754,9 +772,7 @@ async function script() {
   await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал 😌❤️");
   await photoBubble();
   await sleep(4500); // время посмотреть на фото
-  add("service soft-service", "Конец.");
   localStorage.removeItem(KEY); // досмотрел — следующее открытие начнётся с начала
-  await sleep(900);
   celebrate(14000);
   await sleep(2500);
   dancingCats();
@@ -805,24 +821,109 @@ function catSvg(fur, inner, stroke) {
   </svg>`;
 }
 
+/* ===== Танец под песню =====
+   Темп и части трека измерены заранее: 123 удара в минуту, первая доля на 0,30 с. */
+const BEAT = 60 / 123, BEAT0 = 0.302, REST_AT = 211;
+const FAREWELL = "До скорой встречи в новом году ✨";
+function moveAt(t) {
+  const bar8 = (from) => Math.floor((t - from) / (BEAT * 8));
+  if (t < 16) return "sway";
+  if (t < 36) return "bob";
+  if (t < 48) return "sway";                                     // тихий проигрыш
+  if (t < 88) return "hop";
+  if (t < 124) return ["jump", "wave", "hop", "spin"][bar8(88) % 4];  // самое громкое
+  if (t < 128) return "bob";
+  if (t < 140) return "wave";
+  if (t < 148) return "sway";                                    // затишье
+  if (t < 164) return "bob";                                     // разгон
+  if (t < 208) return ["jump", "spin", "wave", "hop"][bar8(164) % 4]; // финальный припев
+  return "sway";
+}
+// Поза кошки: b — номер доли (дробный), side: 1 — белая, -1 — серая.
+function pose(move, b, side) {
+  const half = Math.sin(Math.PI * b);          // меняет знак каждую долю
+  const bounce = Math.abs(half);               // подскок на каждую долю
+  const p = { x: 0, y: 0, rot: 0, sx: 1, sy: 1, armL: 0, armR: 0, head: 0, tail: 25 * Math.sin(Math.PI * b) };
+  if (move === "sway") {
+    const w = Math.sin(Math.PI * b / 2);
+    Object.assign(p, { x: 7 * w, rot: 7 * w, armL: 12 * w, armR: 12 * w, head: -6 * w, tail: 18 * w });
+  } else if (move === "bob") {
+    Object.assign(p, { y: -8 * bounce, rot: 3 * half, armL: -15 * bounce, armR: 15 * bounce, head: 6 * half });
+  } else if (move === "hop") {
+    Object.assign(p, { y: -18 * bounce, rot: 6 * half, sy: 1 - .1 * (1 - bounce) ** 6,
+      armL: 20 - 55 * bounce, armR: -20 + 55 * bounce, head: 8 * half });
+  } else if (move === "wave") {
+    const w = Math.sin(2 * Math.PI * b);
+    Object.assign(p, { y: -5 * bounce, rot: 3 * half, armL: -125 + 30 * w, armR: 125 - 30 * w, head: 10 * half });
+  } else if (move === "jump") {
+    const j = Math.abs(Math.sin(Math.PI * (b + (side < 0 ? 1 : 0)) / 2)); // прыгают по очереди
+    Object.assign(p, { y: -32 * j, sy: 1 - .12 * (1 - j) ** 6, armL: -110 * j, armR: 110 * j, head: 6 * half });
+  } else if (move === "spin") {
+    const k = ((b % 8) + 8) % 8;
+    if (k < 2) Object.assign(p, { sx: Math.cos(Math.PI * k), y: -14 * Math.sin(Math.PI * k / 2), armL: -90, armR: 90 });
+    else return pose("hop", b, side);
+  }
+  return p;
+}
+
 function dancingCats() {
   if (document.querySelector(".cats")) return;
   const box = document.createElement("div");
   box.className = "cats";
-  box.innerHTML = catSvg("#fbf6ee", "#f4b6c2", "#4a3b35") + catSvg("#8e939c", "#f1aab8", "#3d3f45");
-  box.lastElementChild.classList.add("second");
-  box.insertAdjacentHTML("beforeend", `<span class="float heart">💕</span><span class="float zz">💤</span>`);
+  box.innerHTML = `<div class="catwrap">${catSvg("#fbf6ee", "#f4b6c2", "#4a3b35")}</div>`
+    + `<div class="catwrap second">${catSvg("#8e939c", "#f1aab8", "#3d3f45")}</div>`
+    + `<span class="float heart">💕</span><span class="float zz">💤</span>`;
   document.body.appendChild(box);
   chat.style.paddingBottom = "150px"; // чтобы кошки не закрывали последние сообщения
   scroll();
-  // Песня закончилась — обнимаются и ложатся. Если музыка не играет — через ~30 с.
-  const rest = () => {
-    if (box.classList.contains("rest")) return;
+  const cats = [...box.querySelectorAll(".cat")].map((svg, i) => ({
+    side: i === 0 ? 1 : -1, svg, head: svg.querySelector(".head"),
+    armL: svg.querySelector(".armL"), armR: svg.querySelector(".armR"), tails: svg.querySelectorAll(".tail"),
+  }));
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t0 = performance.now();
+  let resting = false;
+
+  function rest() {
+    if (resting) return;
+    resting = true;
     box.classList.add("rest");
+    requestAnimationFrame(() => { // убираем позы скрипта — дальше плавно работает CSS
+      for (const c of cats) for (const el of [c.svg, c.head, c.armL, c.armR, ...c.tails]) el.style.transform = "";
+    });
     setTimeout(() => box.classList.add("lie"), 3500);
-  };
+    setTimeout(farewell, 7000);
+  }
+
+  function frame() {
+    if (resting) return;
+    const playing = MUSIC.src && !audio.paused;
+    const t = playing ? audio.currentTime : (performance.now() - t0) / 1000;
+    if (playing && t >= REST_AT) { rest(); return; }
+    const move = playing ? moveAt(t) : "hop";
+    const b = (t - BEAT0) / BEAT;
+    for (const c of cats) {
+      const p = pose(move, b, c.side);
+      c.svg.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${p.rot}deg) scale(${p.sx}, ${p.sy})`;
+      c.head.style.transform = `rotate(${p.head}deg)`;
+      c.armL.style.transform = `rotate(${p.armL}deg)`;
+      c.armR.style.transform = `rotate(${p.armR}deg)`;
+      for (const tl of c.tails) tl.style.transform = `rotate(${p.tail}deg)`;
+    }
+    requestAnimationFrame(frame);
+  }
+  if (!still) requestAnimationFrame(frame);
   audio.addEventListener("ended", rest);
-  setTimeout(() => { if (audio.paused) rest(); }, 30000);
+  setTimeout(() => { if (audio.paused) rest(); }, 30000); // музыка не играет — не ждём конца песни
+}
+
+function farewell() {
+  if (document.querySelector(".farewell")) return;
+  const f = document.createElement("div");
+  f.className = "farewell";
+  f.textContent = FAREWELL;
+  document.body.appendChild(f);
+  requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add("show")));
 }
 
 script();
