@@ -515,19 +515,108 @@ function videoBubble(autoplay) {
   if (v) {
     v.onerror = () => { v.outerHTML = stub; };
     v.onloadedmetadata = scroll;
+    v.onplay = () => bg.duck(true);
+    v.onpause = v.onended = () => bg.duck(false);
     if (autoplay) v.play().catch(() => {});
   }
 }
+
+/* ===== Фоновая мелодия до финального трека =====
+   Музыкальная шкатулка, которая играется прямо в браузере (Web Audio): аккорды C–Am–F–G,
+   перебор с лёгкой случайностью, мягкий пэд и эхо. Своя музыка — без чужих записей. */
+const bg = (() => {
+  let ctx, master, timer, next = 0, step = 0, muted = false, ducked = false, stopped = false;
+  const BEAT = 0.75; // 80 ударов в минуту
+  const CHORDS = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]];
+  const ARP = [0, 1, 2, 3, 2, 1, 2, 3];
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const level = () => (muted || ducked || stopped ? 0 : 0.16);
+
+  function reverb() {
+    const len = ctx.sampleRate * 2.6, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    const conv = ctx.createConvolver(); conv.buffer = buf; return conv;
+  }
+  function bell(t, m, vol) { // нота шкатулки: основной тон + тихий обертон, быстро затухает
+    for (const [mul, v] of [[1, 1], [3, 0.12]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = hz(m) * mul;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol * v, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      o.connect(g).connect(bus); o.start(t); o.stop(t + 1.9);
+    }
+  }
+  function pad(t, chord) { // тихий тянущийся аккорд на такт
+    for (const m of chord) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = hz(m - 12); o.detune.value = (Math.random() - 0.5) * 8;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.035, t + 1.2);
+      g.gain.linearRampToValueAtTime(0, t + BEAT * 4 + 0.6);
+      o.connect(g).connect(bus); o.start(t); o.stop(t + BEAT * 4 + 0.7);
+    }
+  }
+  let bus;
+  function schedule() {
+    while (next < ctx.currentTime + 0.4) {
+      const bar = Math.floor(step / 8), chord = CHORDS[bar % 4], k = step % 8;
+      if (k === 0) { pad(next, chord); bell(next, chord[0] - 12, 0.22); }
+      if (k === 0 || Math.random() > 0.18) bell(next, chord[ARP[k]] + 12, 0.11 + Math.random() * 0.05);
+      next += BEAT / 2; step++;
+    }
+  }
+  function fadeTo(v, sec) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setValueAtTime(master.gain.value, t);
+    master.gain.linearRampToValueAtTime(v, t + sec);
+  }
+  return {
+    start() {
+      if (ctx || stopped) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+      bus = ctx.createGain();
+      const wet = ctx.createGain(); wet.gain.value = 0.45;
+      bus.connect(master); bus.connect(reverb()).connect(wet).connect(master);
+      next = ctx.currentTime + 0.1;
+      timer = setInterval(schedule, 100);
+      fadeTo(level(), 4);
+      musicBtn.classList.add("show"); syncBtn();
+    },
+    duck(on) { ducked = on; fadeTo(level(), on ? 0.8 : 3); },
+    toggle() { muted = !muted; fadeTo(level(), 0.6); return !muted; },
+    get playing() { return !!ctx && !muted && !stopped; },
+    get active() { return !!ctx && !stopped; },
+    stop() {
+      if (stopped) return;
+      stopped = true; fadeTo(0, 2.5);
+      setTimeout(() => { clearInterval(timer); ctx && ctx.close(); }, 3000);
+    },
+    suspend(on) { if (ctx && !stopped) on ? ctx.suspend() : ctx.resume(); },
+  };
+})();
+// Звук в браузере разрешён только после касания — запускаем мелодию с первого нажатия.
+addEventListener("pointerdown", () => bg.start(), { once: true });
+document.addEventListener("visibilitychange", () => bg.suspend(document.hidden));
 
 /* ===== Музыка ===== */
 const audio = new Audio();
 audio.preload = "auto";
 if (MUSIC.src) audio.src = MUSIC.src;
 const musicBtn = document.getElementById("music");
-const syncBtn = () => { musicBtn.textContent = audio.paused ? "🔇" : "🔊"; };
+const syncBtn = () => { musicBtn.textContent = (bg.active ? bg.playing : !audio.paused) ? "🔊" : "🔇"; };
 audio.onplay = audio.onpause = syncBtn;
 
 function startMusic() {
+  bg.stop(); // фоновая мелодия плавно уходит
   if (!MUSIC.src) return;
   musicBtn.classList.add("show");
   audio.currentTime = 0;
@@ -541,6 +630,7 @@ function startMusic() {
 }
 musicBtn.onclick = () => {
   haptic();
+  if (bg.active) { bg.toggle(); syncBtn(); return; }
   if (audio.paused) { audio.volume = 1; audio.play().catch(() => {}); } else audio.pause();
 };
 
