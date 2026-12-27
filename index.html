@@ -523,44 +523,55 @@ function videoBubble(autoplay) {
 
 /* ===== Фоновая мелодия до финального трека =====
    music/bg.mp3 — своя музыкальная шкатулка (C–Am–F–G), зациклена без шва.
-   Обычный <audio>: играет и на iPhone в беззвучном режиме, и в Telegram. На iPhone громкость
-   менять нельзя, поэтому затихание — это пауза, а плавность — только где браузер её позволяет. */
+   Играет, когда: её не выключили кнопкой, не идёт видео, окно на экране и финальный трек ещё не начался.
+   Сначала пробуем включить сразу; если телефон не разрешил — включаем на первом же касании. */
 const bg = (() => {
   const a = new Audio("music/bg.mp3");
   a.loop = true; a.preload = "auto";
-  let started = false, muted = false, ducked = false, stopped = false, fade;
-  const want = () => started && !muted && !ducked && !stopped;
-  function apply(sec) {
+  let muted = false, ducked = false, hidden = false, stopped = false, token = 0, fade;
+  const want = () => !muted && !ducked && !hidden && !stopped;
+  function sync() {
+    const my = ++token; // любое новое состояние отменяет незаконченные затухания
     clearInterval(fade);
     if (want()) {
-      a.volume = 0;
-      a.play().catch(() => { started = false; }); // не дали — попробуем на следующем касании
-      fade = setInterval(() => { a.volume = Math.min(1, a.volume + 0.05); if (a.volume >= 1) clearInterval(fade); }, sec * 50);
-    } else {
-      fade = setInterval(() => {
+      if (a.paused) {
+        a.volume = 0;
+        a.play().then(() => {
+          if (my !== token) return;
+          const id = setInterval(() => {
+            if (my !== token) return clearInterval(id);
+            a.volume = Math.min(1, a.volume + 0.05);
+            if (a.volume >= 1) clearInterval(id);
+          }, 120);
+          fade = id;
+        }).catch(() => {}).finally(() => syncBtn());
+      } else a.volume = 1;
+    } else if (!a.paused) {
+      const id = setInterval(() => {
+        if (my !== token) return clearInterval(id);
         a.volume = Math.max(0, a.volume - 0.1);
-        if (a.volume <= 0) { clearInterval(fade); a.pause(); }
-      }, sec * 100);
-      setTimeout(() => a.pause(), sec * 1000 + 200); // iPhone: громкость не меняется — просто пауза
+        if (a.volume <= 0.01) { clearInterval(id); a.pause(); }
+      }, 60);
+      fade = id;
+      setTimeout(() => { if (my === token && !want()) a.pause(); }, 900); // iPhone: громкость не меняется — просто пауза
     }
     syncBtn();
   }
+  a.onplay = a.onpause = () => syncBtn();
   return {
-    start() {
-      if (started || stopped) return;
-      started = true; apply(4);
-      musicBtn.classList.add("show");
-    },
-    duck(on) { ducked = on; apply(on ? 0.6 : 2); },
-    toggle() { muted = !muted; apply(0.5); },
-    get playing() { return want(); },
-    get active() { return started && !stopped; },
-    stop() { if (!stopped) { stopped = true; apply(2.5); } },
+    kick() { if (want() && a.paused) sync(); }, // касание: повторить попытку
+    duck(on) { ducked = on; sync(); },
+    hide(on) { hidden = on; sync(); },
+    toggle() { muted = !muted; sync(); },
+    get playing() { return !a.paused && want(); },
+    get active() { return !stopped; },
+    stop() { if (!stopped) { stopped = true; sync(); } },
+    begin() { sync(); },
+    get debug() { return { paused: a.paused, vol: a.volume, token, muted, ducked, hidden, stopped }; },
   };
 })();
-// Звук разрешается только после касания (на телефоне — когда палец отпущен), поэтому пробуем на каждом.
-for (const ev of ["click", "touchend", "keydown"]) addEventListener(ev, () => bg.start(), { passive: true });
-document.addEventListener("visibilitychange", () => { if (bg.active) bg.duck(document.hidden); });
+for (const ev of ["click", "touchend", "keydown"]) addEventListener(ev, () => bg.kick(), { passive: true });
+document.addEventListener("visibilitychange", () => bg.hide(document.hidden));
 
 /* ===== Музыка ===== */
 const audio = new Audio();
@@ -569,6 +580,8 @@ if (MUSIC.src) audio.src = MUSIC.src;
 const musicBtn = document.getElementById("music");
 const syncBtn = () => { musicBtn.textContent = (bg.active ? bg.playing : !audio.paused) ? "🔊" : "🔇"; };
 audio.onplay = audio.onpause = syncBtn;
+musicBtn.classList.add("show"); // 🔇/🔊 видна с самого начала — фоновая мелодия
+bg.begin();
 
 function startMusic() {
   bg.stop(); // фоновая мелодия плавно уходит
