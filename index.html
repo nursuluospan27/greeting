@@ -563,9 +563,29 @@ const bg = (() => {
     duck(on) { ducked = on; sync(); },
     hide(on) { hidden = on; sync(); },
     toggle() { muted = !muted; sync(); },
-    get playing() { return !a.paused && want(); },
+    get playing() { return !a.paused && !muted; },
     get active() { return !stopped; },
     stop() { if (!stopped) { stopped = true; sync(); } },
+    // Медленное затухание к финалу: за sec секунд до тишины, плавнее к концу.
+    // На iPhone громкость не меняется — там мелодия просто остановится в конце.
+    slowStop(sec) {
+      if (stopped) return;
+      stopped = true;
+      const my = ++token, v0 = a.paused ? 0 : a.volume || 1, t0 = Date.now();
+      clearInterval(fade);
+      const id = setInterval(() => {
+        if (my !== token) return clearInterval(id);
+        const k = Math.min(1, (Date.now() - t0) / (sec * 1000));
+        a.volume = Math.max(0, v0 * (1 - k) * (1 - k));
+        if (k >= 1) { clearInterval(id); a.pause(); }
+      }, 100);
+      fade = id;
+    },
+    // Если к кнопке титров мелодия ещё звучит — убрать за пару секунд.
+    finish() { if (!a.paused) { const my = ++token; clearInterval(fade);
+      const id = setInterval(() => { if (my !== token) return clearInterval(id);
+        a.volume = Math.max(0, a.volume - 0.05); if (a.volume <= 0.01) { clearInterval(id); a.pause(); } }, 100);
+      fade = id; setTimeout(() => { if (my === token) a.pause(); }, 2200); } },
     begin() { sync(); },
     get debug() { return { paused: a.paused, vol: a.volume, token, muted, ducked, hidden, stopped }; },
   };
@@ -822,8 +842,10 @@ async function script() {
     "С наступающим Новым 2027 годом! 🎄",
     "Я тебя люблю ❤️",
   ];
+  bg.slowStop(fast ? 0.5 : 42); // фоновая мелодия медленно уходит, пока идут эти слова
   await bot(serious[0], { delay: 2000 });
   for (let i = 1; i < serious.length; i++) await slow(serious[i], serious[i - 1]);
+  bg.finish();
   await sleep(2500);
   await choose(["🎬 Финальные титры"]);
 
