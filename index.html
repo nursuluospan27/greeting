@@ -172,7 +172,7 @@
   @keyframes catAppear { from { opacity: 0; transform: translateY(50px) scale(.85); } to { opacity: 1; transform: none; } }
   /* Прощальная надпись после кошек */
   .farewell {
-    position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 7;
+    position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 7;
     width: max-content; max-width: 86vw; text-align: center; pointer-events: none;
     background: rgba(0, 0, 0, .3); color: #dfe6ee; font-style: italic;
     font-size: 14px; padding: 3px 12px; border-radius: 12px;
@@ -180,7 +180,7 @@
     transition: opacity 3s ease, transform 3s ease;
   }
   .cats { transition: bottom 1.8s ease-in-out; }
-  .cats.up { bottom: calc(48px + env(safe-area-inset-bottom)); }
+  .cats.up { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .farewell.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce) {
     .cats, .catwrap, .msg.photo, .msg.soft { animation: none; }
