@@ -339,7 +339,14 @@ async function credits() {
 
 /* ===== Сценарий ===== */
 async function script() {
-  add("service", "Послание ♡");
+  // Скрытый сброс для проверки: 5 быстрых нажатий на плашку.
+  const pill = add("service", "Послание ♡");
+  let taps = [];
+  pill.addEventListener("click", () => {
+    const now = Date.now();
+    taps = [...taps.filter((t) => now - t < 3000), now];
+    if (taps.length >= 5) { localStorage.removeItem(KEY); location.reload(); }
+  });
 
   // 1. Приветствие
   await sleep(600);
@@ -450,6 +457,7 @@ async function script() {
   await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал. 😌❤️");
   await sleep(800);
   add("service", "Конец.");
+  localStorage.removeItem(KEY); // досмотрел — следующее открытие начнётся с начала
   celebrate(12000);
 }
 
