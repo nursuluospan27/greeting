@@ -33,6 +33,7 @@
     padding: 14px 10px calc(20px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 6px;
   }
+  .soft-service { animation: softIn 1.4s ease-out both; }
   .service {
     align-self: center; margin: 4px 0 8px;
     background: rgba(0, 0, 0, .3); color: #dfe6ee;
@@ -126,6 +127,10 @@
 
   /* Фото в конце */
   .photo { padding: 3px; width: 72%; cursor: zoom-in; }
+  .msg.photo { animation: photoIn 1.6s ease-out both; }
+  .msg.soft { animation: softIn 1.2s ease-out both; }
+  @keyframes photoIn { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes softIn { from { opacity: 0; } to { opacity: 1; } }
   .photo img { display: block; width: 100%; border-radius: 13px; }
   .viewer {
     position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .92);
@@ -137,22 +142,25 @@
   .cats {
     position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 7;
     display: flex; gap: 6px; transform: translateX(-50%); pointer-events: none;
-    animation: catsIn .7s cubic-bezier(.3, 1.6, .5, 1) both;
+    animation: softIn 1s ease-out both;
   }
-  .cat { width: 96px; height: 116px; animation: hop .5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-  .cat.second { animation-delay: .25s; }
+  .cat {
+    width: 96px; height: 116px; transform-origin: 50% 100%;
+    animation: catAppear 1.6s ease-out both, hop .55s ease-in-out 1.6s infinite alternate;
+  }
+  .cat.second { animation-delay: 1s, 2.6s; }
   .cat .tail { transform-origin: 72px 92px; animation: wag .35s ease-in-out infinite alternate; }
   .cat .armL { transform-origin: 34px 74px; animation: waveL .25s ease-in-out infinite alternate; }
   .cat .armR { transform-origin: 66px 74px; animation: waveR .25s ease-in-out infinite alternate; }
   .cat .head { transform-origin: 50px 62px; animation: tilt .5s ease-in-out infinite alternate; }
-  @keyframes catsIn { from { transform: translate(-50%, 140%); } to { transform: translate(-50%, 0); } }
+  @keyframes catAppear { from { opacity: 0; transform: translateY(50px) scale(.85); } to { opacity: 1; transform: none; } }
   @keyframes hop { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-16px) rotate(5deg); } }
   @keyframes wag { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
   @keyframes waveL { from { transform: rotate(20deg); } to { transform: rotate(-35deg); } }
   @keyframes waveR { from { transform: rotate(-20deg); } to { transform: rotate(35deg); } }
   @keyframes tilt { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .cats, .cat, .cat .tail, .cat .armL, .cat .armR, .cat .head { animation: none; }
+    .cats, .cat, .cat .tail, .cat .armL, .cat .armR, .cat .head, .msg.photo, .msg.soft { animation: none; }
   }
   .fly {
     position: fixed; z-index: 5; pointer-events: none; font-size: 28px;
@@ -725,17 +733,19 @@ async function script() {
   await sleep(5000);
   await bot("P. S. Если ты сейчас улыбаешься, значит, мой план сработал 😌❤️");
   await photoBubble();
-  await sleep(1500);
-  add("service", "Конец.");
+  await sleep(4500); // время посмотреть на фото
+  add("service soft-service", "Конец.");
   localStorage.removeItem(KEY); // досмотрел — следующее открытие начнётся с начала
-  celebrate(12000);
+  await sleep(900);
+  celebrate(14000);
+  await sleep(2500);
   dancingCats();
 }
 
 async function photoBubble() {
   if (!PHOTO) return;
-  await sleep(2500);
-  await typing(1800);
+  await sleep(3500);
+  await typing(2200);
   const el = add("msg in photo", `<img src="${PHOTO}" alt="Мы">`);
   el.querySelector("img").onload = scroll;
   el.onclick = () => {
