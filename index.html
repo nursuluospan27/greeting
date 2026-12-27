@@ -87,6 +87,36 @@
   .credits .name { font-size: 17px; font-weight: 600; margin-top: 2px; }
   .credits .sign { color: var(--gold); font-size: 17px; margin: 18px 0 0; }
 
+  /* Мини-игры */
+  .game { width: 86%; white-space: normal; }
+  .ghint { color: var(--hint); font-size: 13px; text-align: center; margin-top: 6px; }
+  .ghead { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sudoku { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px auto 0; max-width: 260px; }
+  .sudoku button {
+    aspect-ratio: 1; font-size: 24px; border: 0; border-radius: 8px;
+    background: #22344a; color: #fff; cursor: pointer; padding: 0;
+    transition: background-color .2s ease;
+  }
+  .sudoku button.given { background: #0f1a27; cursor: default; }
+  .sudoku button.bad { background: #6b2a2a; }
+  .sudoku .c1 { margin-right: 5px; }
+  .sudoku .r1 { margin-bottom: 5px; }
+  .solved .sudoku button { background: #1f4a35; }
+  .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .memory button {
+    aspect-ratio: 3 / 4; font-size: 26px; border: 0; border-radius: 10px; padding: 0;
+    background: linear-gradient(135deg, #2b5278, #1b3a5a); color: #9fc2e6; cursor: pointer;
+    transition: transform .2s ease, background-color .2s ease;
+  }
+  .memory button.open { background: #e9eef5; transform: scale(1.05); }
+  .memory button.done { background: #1f4a35; transform: none; }
+  .catch {
+    position: relative; height: 300px; overflow: hidden; margin-top: 6px;
+    border-radius: 12px; background: #0b111a; touch-action: none; user-select: none;
+  }
+  .catch span { position: absolute; font-size: 32px; line-height: 1; cursor: pointer; }
+  .catch .res { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 600; text-align: center; }
+
   #fx { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
   .music {
     position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 7;
@@ -123,6 +153,12 @@ const VIDEO = { src: "", title: "" };
    src — файл рядом со страницей (music/song.mp3) или пусто. Включается кнопкой «Финальные титры». */
 const MUSIC = { src: "" };
 
+/* ===== Контрольные вопросы =====
+   Пусто — шаг пропускается. Формат:
+   { q: "Вопрос?", options: ["вариант 1", "вариант 2", "вариант 3"], answer: 0 }
+   answer — номер правильного варианта, считая с 0. */
+const QUIZ = [];
+
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
@@ -134,9 +170,10 @@ const haptic = () => tg?.HapticFeedback?.impactOccurred("light");
    Выборы Славы сохраняются, чтобы при повторном открытии переписка
    восстановилась мгновенно и продолжилась с того же места.
    Для проверки: адрес#reset — начать заново, адрес#all — сразу вся переписка. */
-const KEY = "poslanie-v1";
-const ALL_PATH = ["💌 Открыть послание", "❤️ Я самый любимый", "Продолжить →", "💌 А где моё послание?",
-  "🎬 Смотреть", "Дальше →", "🔴 НЕ НАЖИМАТЬ", "Продолжить →", "🎬 Финальные титры"];
+const KEY = "poslanie-v2";
+const ALL_PATH = ["💌 Открыть послание", "❤️ Я самый любимый", "game:sudoku",
+  ...QUIZ.map((q) => q.options[q.answer]), "Продолжить →", "💌 А где моё послание?", "game:memory",
+  "🎬 Смотреть", "Дальше →", "🔴 НЕ НАЖИМАТЬ", "game:hearts", "Продолжить →", "🎬 Финальные титры"];
 if (location.hash === "#reset") localStorage.removeItem(KEY);
 const replay = location.hash === "#all" ? [...ALL_PATH] : JSON.parse(localStorage.getItem(KEY) || "[]");
 if (location.hash) history.replaceState(null, "", location.pathname);
@@ -173,21 +210,27 @@ async function bot(text, { cls = "", delay } = {}) {
 const me = (text) => add("msg out gap", esc(text));
 
 // Кнопки под сообщением. После нажатия исчезают. echo — показать выбор как сообщение Славы.
+function record(label) {
+  chosen.push(label);
+  localStorage.setItem(KEY, JSON.stringify(chosen));
+}
+// Следующий сохранённый шаг при восстановлении, или null — дальше вживую.
+function fromReplay() {
+  if (!replay.length) { fast = false; return null; }
+  const label = replay.shift();
+  if (!replay.length) fast = false;
+  return label;
+}
+
 function choose(options, { echo = false } = {}) {
   return new Promise((resolve) => {
     const finish = (label) => {
-      chosen.push(label);
-      localStorage.setItem(KEY, JSON.stringify(chosen));
+      record(label);
       if (echo) me(label);
       resolve(label);
     };
-    if (replay.length) {
-      const label = replay.shift();
-      if (!replay.length) fast = false;
-      finish(label);
-      return;
-    }
-    fast = false;
+    const saved = fromReplay();
+    if (saved !== null) { finish(saved); return; }
     const kb = document.createElement("div");
     kb.className = "kb";
     for (const o of options) {
@@ -201,6 +244,183 @@ function choose(options, { echo = false } = {}) {
     chat.appendChild(kb);
     scroll();
   });
+}
+
+/* ===== Мини-игры ===== */
+// Игра один раз проходится вживую; при восстановлении вместо неё — короткая отметка.
+async function game(name, run, summary) {
+  if (fromReplay() !== null) { add("msg in", summary); record(name); return; }
+  await run();
+  record(name);
+}
+
+function sudoku() {
+  return new Promise((resolve) => {
+    const S = ["🎄", "❤️", "⭐", "🎁"];
+    const sol = [[0, 1, 2, 3], [2, 3, 0, 1], [1, 0, 3, 2], [3, 2, 1, 0]];
+    const blanks = new Set(["0,1", "0,2", "1,0", "1,3", "2,0", "2,3", "3,1", "3,2"]);
+    const val = sol.map((row, i) => row.map((v, j) => (blanks.has(`${i},${j}`) ? -1 : v)));
+    const el = add("msg in game", `<div class="sudoku"></div><div class="ghint">Нажимай на пустые клетки, чтобы менять символ</div>`);
+    const grid = el.querySelector(".sudoku"), hint = el.querySelector(".ghint");
+    const btns = [];
+    let done = false;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const b = document.createElement("button");
+      b.className = `${blanks.has(`${i},${j}`) ? "" : "given"} ${j === 1 ? "c1" : ""} ${i === 1 ? "r1" : ""}`;
+      b.onclick = () => {
+        if (done || !blanks.has(`${i},${j}`)) return;
+        haptic();
+        val[i][j] = val[i][j] === 3 ? -1 : val[i][j] + 1;
+        draw();
+      };
+      grid.appendChild(b);
+      btns.push(b);
+    }
+    // Проверяем по правилам, а не по ответу: любое верное решение засчитывается.
+    const clash = (i, j) => {
+      const v = val[i][j];
+      if (v < 0) return false;
+      for (let k = 0; k < 4; k++) {
+        if (k !== j && val[i][k] === v) return true;
+        if (k !== i && val[k][j] === v) return true;
+      }
+      const bi = i - (i % 2), bj = j - (j % 2);
+      for (let a = bi; a < bi + 2; a++) for (let c = bj; c < bj + 2; c++) {
+        if ((a !== i || c !== j) && val[a][c] === v) return true;
+      }
+      return false;
+    };
+    function draw() {
+      let full = true, ok = true;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        const b = btns[i * 4 + j], v = val[i][j];
+        b.textContent = v < 0 ? "" : S[v];
+        const bad = clash(i, j);
+        b.classList.toggle("bad", bad);
+        if (v < 0) full = false;
+        if (bad) ok = false;
+      }
+      if (full && ok) {
+        done = true;
+        el.classList.add("solved");
+        hint.textContent = "Код принят ✓";
+        tg?.HapticFeedback?.notificationOccurred("success");
+        setTimeout(resolve, 1000);
+      }
+    }
+    draw();
+    el.scrollIntoView({ block: "center" });
+  });
+}
+
+function memory() {
+  return new Promise((resolve) => {
+    const E = ["🐾", "❤️", "🎄", "🎁", "💋", "⭐"];
+    const deck = [...E, ...E].sort(() => Math.random() - .5);
+    const el = add("msg in game", `<div class="ghead"><span>🔒 Найди все пары</span><span class="moves">Ходы: 0</span></div><div class="memory"></div>`);
+    const grid = el.querySelector(".memory"), movesEl = el.querySelector(".moves");
+    let first = null, lock = false, moves = 0, found = 0;
+    deck.forEach((emoji) => {
+      const b = document.createElement("button");
+      b.textContent = "?";
+      b.onclick = () => {
+        if (lock || b === first || b.classList.contains("done")) return;
+        haptic();
+        b.classList.add("open");
+        b.textContent = emoji;
+        if (!first) { first = b; return; }
+        moves++;
+        movesEl.textContent = `Ходы: ${moves}`;
+        if (first.textContent === emoji) {
+          first.classList.add("done"); b.classList.add("done");
+          first.classList.remove("open"); b.classList.remove("open");
+          first = null;
+          if (++found === E.length) {
+            movesEl.textContent = `🔑 за ${moves} ходов`;
+            tg?.HapticFeedback?.notificationOccurred("success");
+            setTimeout(resolve, 1100);
+          }
+        } else {
+          lock = true;
+          const a = first;
+          first = null;
+          setTimeout(() => {
+            for (const x of [a, b]) { x.classList.remove("open"); x.textContent = "?"; }
+            lock = false;
+          }, 750);
+        }
+      };
+      grid.appendChild(b);
+    });
+    el.scrollIntoView({ block: "center" });
+  });
+}
+
+function hearts() {
+  return new Promise((resolve) => {
+    const el = add("msg in game", `<div class="ghead"><span class="t">⏱ 15</span><span class="s">💋 0</span></div><div class="catch"></div><div class="ghint">Лови 💋 и ❤️, не трогай 💔</div>`);
+    const area = el.querySelector(".catch"), tEl = el.querySelector(".t"), sEl = el.querySelector(".s");
+    const GOOD = ["💋", "❤️", "💕", "💋", "💖"];
+    let score = 0, items = [], last = 0, running = true, end = 0;
+    function spawn() {
+      const bad = Math.random() < .2;
+      const s = document.createElement("span");
+      s.textContent = bad ? "💔" : GOOD[Math.floor(Math.random() * GOOD.length)];
+      const it = { s, bad, x: Math.random() * (area.clientWidth - 36), y: -36, v: 1.6 + Math.random() * 1.8 };
+      s.onpointerdown = (e) => {
+        e.preventDefault();
+        if (!running) return;
+        haptic();
+        score = Math.max(0, score + (it.bad ? -1 : 1));
+        sEl.textContent = `💋 ${score}`;
+        it.y = 1e9; // убрать
+      };
+      area.appendChild(s);
+      items.push(it);
+    }
+    function frame(now) {
+      const left = Math.max(0, Math.ceil((end - now) / 1000));
+      tEl.textContent = `⏱ ${left}`;
+      if (now < end && now - last > 420) { spawn(); last = now; }
+      for (const it of items) {
+        it.y += it.v;
+        it.s.style.transform = `translate(${it.x}px, ${it.y}px)`;
+      }
+      items = items.filter((it) => { const keep = it.y < area.clientHeight; if (!keep) it.s.remove(); return keep; });
+      if (now < end) { requestAnimationFrame(frame); return; }
+      running = false;
+      for (const it of items) it.s.remove();
+      area.innerHTML = `<div class="res">💋 × ${score}</div>`;
+      tg?.HapticFeedback?.notificationOccurred("success");
+      setTimeout(() => resolve(score), 1200);
+    }
+    // Сначала показываем поле целиком, потом отсчёт, и только тогда пошло время.
+    el.scrollIntoView({ block: "center" });
+    (async () => {
+      for (const n of ["3", "2", "1", "Лови!"]) {
+        area.innerHTML = `<div class="res">${n}</div>`;
+        haptic();
+        await new Promise((r) => setTimeout(r, 750));
+      }
+      area.innerHTML = "";
+      end = performance.now() + 15000;
+      requestAnimationFrame(frame);
+    })();
+  });
+}
+
+async function quiz() {
+  if (!QUIZ.length) return;
+  await bot("Контрольные вопросы 📝");
+  let score = 0;
+  for (const q of QUIZ) {
+    await bot(q.q);
+    const a = await choose(q.options, { echo: true });
+    const right = q.options[q.answer];
+    if (a === right) { score++; await bot("Верно ✓", { delay: 700 }); }
+    else await bot(`Не-а 🙂 Правильный ответ: ${right}`, { delay: 900 });
+  }
+  await bot(`Результат: ${score} из ${QUIZ.length}`);
 }
 
 function burst(emojis) {
@@ -370,7 +590,11 @@ async function script() {
     "🤨 Я вообще случайно сюда попал": "Случайности не случайны. Я тебя узнала.",
   };
   await bot(reaction[who] || "Принято.");
-  await sleep(2000);
+  await bot("Для полной уверенности — второй фактор защиты 🧩");
+  await bot("Заполни поле так, чтобы в каждой строке, столбце и квадрате 2×2 символы не повторялись.");
+  await game("game:sudoku", sudoku, "🧩 Судоку решено ✓");
+  await quiz();
+  await sleep(1500);
   const ok = await bot("☑ Личность подтверждена.\nДоступ разрешён.", { delay: 700 });
   ok.classList.add("ok");
   await choose(["Продолжить →"]);
@@ -409,7 +633,11 @@ async function script() {
   scroll();
   await choose(["💌 А где моё послание?"], { echo: true });
 
-  // 4. Послание
+  // 4. Послание — сначала ключ
+  await bot("Оно под замком 🔒");
+  await bot("Найди все пары — и ключ твой.");
+  await game("game:memory", memory, "🔑 Ключ найден");
+  await bot("Замок открыт. 🔓", { delay: 900 });
   await bot("Есть вещи, которые мне бывает сложно выразить словами.");
   await bot("Поэтому я решила немного позаимствовать их у кино.");
   await bot("Это для тебя. ❤️");
@@ -424,6 +652,9 @@ async function script() {
   await bot("Ну конечно…");
   await bot("Я даже не сомневалась 😂");
   await bot("Лови поцелуй за непослушание. 💋");
+  await bot("Буквально. У тебя 15 секунд!");
+  await game("game:hearts", hearts, "💋 Поцелуи пойманы");
+  await bot("Остальные отдам лично 😌");
   burst(["💋", "❤️", "💋", "💕"]);
   await choose(["Продолжить →"]);
 
